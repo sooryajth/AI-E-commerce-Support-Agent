@@ -1,10 +1,20 @@
 """Streamlit customer interface; all session and model access stays in FastAPI."""
 
 import os
+import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
 import requests
 import streamlit as st
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+project_root = str(PROJECT_ROOT)
+if project_root not in sys.path:
+    # Streamlit may add the script directory instead of the repository root.
+    sys.path.insert(0, project_root)
+
+load_dotenv(PROJECT_ROOT / ".env")
 
 from frontend.landing import render_landing
 from frontend.ui import (
@@ -19,10 +29,33 @@ from frontend.ui import (
     render_workspace_header,
 )
 
-API_URL = os.getenv("SUPPORT_API_URL", "http://127.0.0.1:8000").rstrip("/")
 SUPPORT_AVATAR = Path(__file__).with_name("support_assistant.svg")
 
 st.set_page_config(page_title="Demo Store Support", page_icon="✳", layout="wide")
+
+
+def _resolve_api_url() -> str:
+    api_url: object | None = os.getenv("SUPPORT_API_URL")
+    if not api_url:
+        try:
+            api_url = st.secrets.get("SUPPORT_API_URL")
+        except FileNotFoundError:
+            api_url = None
+
+    if api_url is None:
+        return "http://127.0.0.1:8000"
+    if not isinstance(api_url, str):
+        raise ValueError("SUPPORT_API_URL must be a string.")
+
+    api_url = api_url.strip().rstrip("/")
+    if not api_url:
+        return "http://127.0.0.1:8000"
+    if not api_url.startswith(("http://", "https://")):
+        raise ValueError("SUPPORT_API_URL must start with http:// or https://.")
+    return api_url
+
+
+API_URL = _resolve_api_url()
 
 if "session" not in st.session_state and st.query_params.get("assistant") != "1":
     render_landing()

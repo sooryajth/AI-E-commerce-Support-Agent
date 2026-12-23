@@ -41,6 +41,28 @@ The UI defaults to `http://127.0.0.1:8000`. Set `SUPPORT_API_URL` if the API run
 
 The API initializes and seeds the SQLite database on startup. By default it is `data/store.db`; override it with a SQLite URL in `DATABASE_URL`, for example `sqlite:///./data/local-demo.db`. SQLite foreign keys are enabled for every connection. Do not expose this demo service to the public internet.
 
+## Streamlit Community Cloud deployment
+
+Streamlit Community Cloud starts the Streamlit entry point only; it does not start the FastAPI API or a separate MCP service. Deploy the Streamlit frontend with `frontend/app.py` as the app file and leave `requirements.txt` at the repository root.
+
+In the Streamlit app's **Settings → Secrets**, set the URL of a separately hosted FastAPI service:
+
+```toml
+SUPPORT_API_URL = "https://your-public-api-host"
+```
+
+The URL must be reachable from Streamlit Cloud. Local runs continue to use `SUPPORT_API_URL` from the process environment or `.env`, falling back to `http://127.0.0.1:8000`.
+
+Deploy the backend separately from the repository root. A compatible service can install `requirements.txt` and start with:
+
+```sh
+uvicorn backend.main:app --host 0.0.0.0 --port "${PORT:-8000}"
+```
+
+Set `GROQ_API_KEY` and, optionally, `GROQ_MODEL` as backend environment variables or backend-host secrets; do not put the Groq key in Streamlit secrets. The API initializes and seeds SQLite on startup. Its default database is inside the app directory, so use a persistent disk and `DATABASE_URL` if the hosting platform's filesystem is ephemeral; this SQLite MVP should run as a single backend instance. Policy Markdown files are included in the repository. If `data/chroma/` is absent, policy lookup falls back to keyword search; to use semantic retrieval, build and persist the Chroma index on the backend host with `python -m backend.rag.ingest`.
+
+The default `MCP_TRANSPORT=stdio` starts the MCP server as a child process of FastAPI, so it must run on the backend host with the project's Python dependencies and source files available. Streamlit Cloud does not host that process. No successful cloud deployment is implied by these instructions.
+
 ## MCP tools
 
 The local MCP server uses stdio and can be run by an MCP-compatible client as `python -m backend.mcp_server` from this project directory. It exposes:
