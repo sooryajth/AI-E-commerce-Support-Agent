@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+data/store.db
+data/store.db-shm
+data/store.db-wal
+data/chroma/
+.coverage
+htmlcov/

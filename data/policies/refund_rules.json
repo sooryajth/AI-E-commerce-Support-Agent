@@ -1,0 +1,8 @@
+{
+  "version": "demo-v1",
+  "return_window_days": 14,
+  "excluded_categories": ["digital_goods"],
+  "allowed_order_statuses": ["DELIVERED"],
+  "request_status": "REQUESTED",
+  "refunds_transfer_money": false
+}
