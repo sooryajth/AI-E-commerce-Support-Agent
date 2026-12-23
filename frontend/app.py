@@ -1,8 +1,10 @@
 """Streamlit customer interface; all session and model access stays in FastAPI."""
 
+import logging
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 import requests
@@ -30,6 +32,7 @@ from frontend.ui import (
 )
 
 SUPPORT_AVATAR = Path(__file__).with_name("support_assistant.svg")
+logger = logging.getLogger(__name__)
 
 st.set_page_config(page_title="Demo Store Support", page_icon="✳", layout="wide")
 
@@ -50,12 +53,17 @@ def _resolve_api_url() -> str:
     api_url = api_url.strip().rstrip("/")
     if not api_url:
         return "http://127.0.0.1:8000"
-    if not api_url.startswith(("http://", "https://")):
-        raise ValueError("SUPPORT_API_URL must start with http:// or https://.")
+    try:
+        parsed_url = urlsplit(api_url)
+    except ValueError as exc:
+        raise ValueError("SUPPORT_API_URL must be a valid HTTP(S) URL.") from exc
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.hostname:
+        raise ValueError("SUPPORT_API_URL must be a valid HTTP(S) URL.")
     return api_url
 
 
 API_URL = _resolve_api_url()
+API_HOST = urlsplit(API_URL).hostname or "invalid"
 
 if "session" not in st.session_state and st.query_params.get("assistant") != "1":
     render_landing()
@@ -77,6 +85,12 @@ def api(method: str, path: str, **kwargs):
             method, f"{API_URL}{path}", timeout=request_timeout, **kwargs
         )
     except requests.RequestException as exc:
+        logger.warning(
+            "Support API request failed (method=%s host=%s error_type=%s)",
+            method.upper(),
+            API_HOST,
+            type(exc).__name__,
+        )
         raise SupportAPIError(
             "The support service is unavailable. Please try again in a moment."
         ) from exc
@@ -93,6 +107,13 @@ def api(method: str, path: str, **kwargs):
             ) from exc
 
     if not response.ok:
+        if response.status_code >= 500:
+            logger.warning(
+                "Support API returned HTTP %s (method=%s host=%s)",
+                response.status_code,
+                method.upper(),
+                API_HOST,
+            )
         if path == "/sessions" and response.status_code == 401:
             detail = "That customer ID or demo PIN wasn't recognized. Check it and try again."
         elif response.status_code == 401:
@@ -177,6 +198,7 @@ def render_sign_in() -> None:
                             "POST",
                             "/sessions",
                             json={"customer_id": customer_id.strip(), "pin": pin},
+                            timeout=60,
                         )
                 except SupportAPIError as exc:
                     st.session_state.auth_error = str(exc)

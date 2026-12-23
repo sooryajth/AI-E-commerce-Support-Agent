@@ -2,13 +2,14 @@
 
 import logging
 import os
+import sqlite3
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 
 from backend.agent.graph import build_graph
 from backend.config import POLICY_DIR, database_path
-from backend.database.models import initialize_database
+from backend.database.models import connect, initialize_database
 from backend.database.repository import Repository
 from backend.database.seed import seed_database
 from backend.mcp_client import LocalMCPAdapter, MCPClient, MCPRepositoryAdapter
@@ -194,8 +195,9 @@ def get_pending_action(session: dict = Depends(authenticated_session)):
 @app.get("/health")
 def health():
     try:
-        initialize_database(DB_PATH)
-        return {"status": "ok", "database": "ready", "policies": POLICY_DIR.exists()}
-    except Exception:
+        with connect(DB_PATH) as connection:
+            connection.execute("SELECT 1").fetchone()
+    except (OSError, sqlite3.Error):
         logger.exception("Health check failed")
         raise HTTPException(status_code=503, detail="Application dependencies are unavailable.")
+    return {"status": "ok", "database": "ready", "policies": POLICY_DIR.is_dir()}

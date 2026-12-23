@@ -53,15 +53,31 @@ SUPPORT_API_URL = "https://your-public-api-host"
 
 The URL must be reachable from Streamlit Cloud. Local runs continue to use `SUPPORT_API_URL` from the process environment or `.env`, falling back to `http://127.0.0.1:8000`.
 
-Deploy the backend separately from the repository root. A compatible service can install `requirements.txt` and start with:
+### Render FastAPI service
+
+Create a Render **Web Service** from the same repository, with the repository root as its root directory. For the lower-memory keyword-RAG configuration, use:
+
+**Build Command** (API-only dependencies, avoiding the optional embedding stack)
 
 ```sh
-uvicorn backend.main:app --host 0.0.0.0 --port "${PORT:-8000}"
+pip install -r requirements-render.txt
 ```
 
-Set `GROQ_API_KEY` and, optionally, `GROQ_MODEL` as backend environment variables or backend-host secrets; do not put the Groq key in Streamlit secrets. The API initializes and seeds SQLite on startup. Its default database is inside the app directory, so use a persistent disk and `DATABASE_URL` if the hosting platform's filesystem is ephemeral; this SQLite MVP should run as a single backend instance. Policy Markdown files are included in the repository. If `data/chroma/` is absent, policy lookup falls back to keyword search; to use semantic retrieval, build and persist the Chroma index on the backend host with `python -m backend.rag.ingest`.
+**Start Command**
 
-The default `MCP_TRANSPORT=stdio` starts the MCP server as a child process of FastAPI, so it must run on the backend host with the project's Python dependencies and source files available. Streamlit Cloud does not host that process. No successful cloud deployment is implied by these instructions.
+```sh
+uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+```
+
+Set Render's health check path to `/health`. The endpoint checks a live SQLite connection without running schema creation on every probe. `requirements-render.txt` omits Streamlit and the optional Chroma/Hugging Face embedding stack; the current repository has no persisted Chroma index, so policy lookup uses the existing keyword fallback. For semantic Chroma retrieval, use `pip install -r requirements.txt` instead, attach persistent storage, and run `python -m backend.rag.ingest` once after the storage is mounted. The embedding model downloads on first use and needs additional memory; do not run ingestion on every cold start.
+
+Set `GROQ_API_KEY` and, optionally, `GROQ_MODEL` as Render environment variables or backend-host secrets; do not put the Groq key in Streamlit secrets. Without a key, the backend retains its local fallback behavior.
+
+The API initializes and seeds SQLite on startup. On Render's ephemeral filesystem, demo customers are recreated after a restart, but conversation and refund history can be lost. For persistence, attach a disk mounted at `/var/data` and set `DATABASE_URL=sqlite:////var/data/store.db`; this SQLite MVP should run as a single backend instance. To persist Chroma as well, set `CHROMA_PERSIST_DIR=/var/data/chroma`. Render plans without persistent disks will not preserve either file across restarts.
+
+The default `MCP_TRANSPORT=stdio` starts the MCP server as a child process of FastAPI when a tool is called. `requirements-render.txt` includes the MCP SDK, and the client sets the child process working directory and `PYTHONPATH` to the repository root. No separate MCP service is needed, but the Render service must permit child processes. `MCP_TRANSPORT=local` is an existing in-process fallback if a host disallows subprocesses; it bypasses MCP transport.
+
+Render free services may sleep and incur cold starts. Login waits up to 60 seconds for the session request; if the host takes longer, retry after it wakes. No successful Render or Streamlit Cloud deployment is implied by these instructions.
 
 ## MCP tools
 
@@ -84,7 +100,7 @@ Fictional, versioned demo policies live in `data/policies/`. Without a vector in
 python -m backend.rag.ingest
 ```
 
-The vector index lives under `data/chroma/` and is ignored by Git. Re-run ingestion after editing policy documents. Refund eligibility uses `data/policies/refund_rules.json` and fails closed if the rule version does not match the policy version.
+The vector index defaults to `data/chroma/` and is ignored by Git; set `CHROMA_PERSIST_DIR` to use a persistent mount. Re-run ingestion after editing policy documents. Refund eligibility uses `data/policies/refund_rules.json` and fails closed if the rule version does not match the policy version.
 
 ## API contract
 

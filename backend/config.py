@@ -12,6 +12,10 @@ except ImportError:
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 POLICY_DIR = ROOT_DIR / "data" / "policies"
+_chroma_path = Path(os.getenv("CHROMA_PERSIST_DIR", "data/chroma"))
+CHROMA_DIR = (
+    _chroma_path if _chroma_path.is_absolute() else ROOT_DIR / _chroma_path
+).resolve()
 
 
 def database_path() -> Path:

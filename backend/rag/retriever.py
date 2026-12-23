@@ -3,8 +3,8 @@
 import re
 from pathlib import Path
 
-from backend.config import POLICY_DIR, ROOT_DIR
-from backend.rag.ingest import CHROMA_DIR, COLLECTION_NAME
+from backend.config import CHROMA_DIR, POLICY_DIR
+from backend.rag.ingest import COLLECTION_NAME
 
 
 class PolicyRetriever:

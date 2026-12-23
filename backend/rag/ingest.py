@@ -2,10 +2,9 @@
 
 from pathlib import Path
 
-from backend.config import POLICY_DIR, ROOT_DIR
+from backend.config import CHROMA_DIR, POLICY_DIR
 
 COLLECTION_NAME = "demo-store-policies"
-CHROMA_DIR = ROOT_DIR / "data" / "chroma"
 
 
 def ingest(policy_dir: Path = POLICY_DIR, persist_dir: Path = CHROMA_DIR) -> int:

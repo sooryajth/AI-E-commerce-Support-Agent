@@ -40,6 +40,12 @@ class ApiFlowTests(unittest.TestCase):
         data = response.json()
         return data, {"X-Session-ID": data["session_id"]}
 
+    def test_health_checks_database_connection(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["database"], "ready")
+        self.assertTrue(response.json()["policies"])
+
     def test_identity_privacy_history_and_confirmed_refund(self):
         invalid = self.client.post(
             "/sessions", json={"customer_id": "CUST-0001", "pin": "9999"}
